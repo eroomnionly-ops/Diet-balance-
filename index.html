@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Diet Balance ⚖️</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Diet Balance" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    input, button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    const FOOD_DB = {
+      "chicken breast": { protein: 31, carbs: 0, fat: 3.6, cal: 165, unit: "100g" },
+      "eggs": { protein: 6, carbs: 0.6, fat: 5, cal: 78, unit: "1 egg" },
+      "paneer": { protein: 18, carbs: 1.2, fat: 20, cal: 265, unit: "100g" },
+      "tuna": { protein: 30, carbs: 0, fat: 1, cal: 132, unit: "100g" },
+      "dal": { protein: 9, carbs: 20, fat: 0.4, cal: 116, unit: "100g cooked" },
+      "whey protein": { protein: 25, carbs: 3, fat: 1.5, cal: 120, unit: "1 scoop" },
+      "curd": { protein: 11, carbs: 3.4, fat: 4, cal: 98, unit: "100g" },
+      "milk": { protein: 3.4, carbs: 4.8, fat: 3.3, cal: 61, unit: "100ml" },
+      "rice": { protein: 2.7, carbs: 28, fat: 0.3, cal: 130, unit: "100g cooked" },
+      "roti": { protein: 3, carbs: 15, fat: 0.4, cal: 71, unit: "1 roti" },
+      "oats": { protein: 5, carbs: 27, fat: 3, cal: 150, unit: "40g dry" },
+      "banana": { protein: 1.1, carbs: 23, fat: 0.3, cal: 89, unit: "1 medium" },
+      "sweet potato": { protein: 2, carbs: 20, fat: 0.1, cal: 86, unit: "100g" },
+      "bread": { protein: 3.5, carbs: 14, fat: 1, cal: 79, unit: "1 slice" },
+      "peanut butter": { protein: 7, carbs: 6, fat: 16, cal: 190, unit: "2 tbsp" },
+      "almonds": { protein: 6, carbs: 6, fat: 14, cal: 164, unit: "28g" },
+      "olive oil": { protein: 0, carbs: 0, fat: 14, cal: 119, unit: "1 tbsp" },
+      "avocado": { protein: 2, carbs: 9, fat: 15, cal: 160, unit: "half" },
+      "broccoli": { protein: 2.8, carbs: 7, fat: 0.4, cal: 55, unit: "100g" },
+      "spinach": { protein: 2.9, carbs: 3.6, fat: 0.4, cal: 23, unit: "100g" },
+    };
+
+    const MEALS = ["🌅 Breakfast", "🕛 Lunch", "🌙 Dinner", "💪 Pre-Workout", "🥤 Post-Workout", "🍎 Snack"];
+    const GOALS = {
+      "Muscle Gain": { protein: 2.2, carbs: 4, fat: 1, cal: 500 },
+      "Fat Loss": { protein: 2.4, carbs: 2, fat: 0.8, cal: -500 },
+      "Maintenance": { protein: 1.8, carbs: 3, fat: 1, cal: 0 },
+    };
+
+    const bg = "#0f172a", card = "#1e293b", border = "#334155";
+    const accent = "#22d3ee", green = "#4ade80", orange = "#fb923c", purple = "#a78bfa", red = "#f87171";
+
+    function MacroBar({ label, current, target, color }) {
+      const pct = Math.min((current / (target || 1)) * 100, 100);
+      return (
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: "#e2e8f0" }}>{label}</span>
+            <span style={{ fontSize: 13, color: "#94a3b8" }}>{Math.round(current)}g / {Math.round(target || 0)}g</span>
+          </div>
+          <div style={{ height: 10, borderRadius: 99, background: "#0f172a", overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, borderRadius: 99, background: color, transition: "width 0.5s ease", boxShadow: `0 0 8px ${color}88` }} />
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [weight, setWeight] = useState("");
+      const [goal, setGoal] = useState("Muscle Gain");
+      const [setup, setSetup] = useState(false);
+      const [meals, setMeals] = useState({});
+      const [activeMeal, setActiveMeal] = useState(null);
+      const [foodInput, setFoodInput] = useState("");
+      const [qty, setQty] = useState(1);
+      const [suggestions, setSuggestions] = useState([]);
+      const [selectedFood, setSelectedFood] = useState(null);
+      const [dayLog, setDayLog] = useState([]);
+      const [aiResponse, setAiResponse] = useState("");
+      const [aiLoading, setAiLoading] = useState(false);
+
+      const targets = setup && weight ? {
+        protein: Math.round(parseFloat(weight) * GOALS[goal].protein),
+        carbs: Math.round(parseFloat(weight) * GOALS[goal].carbs),
+        fat: Math.round(parseFloat(weight) * GOALS[goal].fat),
+        cal: Math.round(parseFloat(weight) * 25 + GOALS[goal].cal),
+      } : null;
+
+      const totals = dayLog.reduce((acc, item) => ({
+        protein: acc.protein + item.protein,
+        carbs: acc.carbs + item.carbs,
+        fat: acc.fat + item.fat,
+        cal: acc.cal + item.cal,
+      }), { protein: 0, carbs: 0, fat: 0, cal: 0 });
+
+      const handleFoodSearch = (val) => {
+        setFoodInput(val);
+        setSelectedFood(null);
+        setSuggestions(val.length > 1 ? Object.keys(FOOD_DB).filter(f => f.includes(val.toLowerCase())) : []);
+      };
+
+      const selectFood = (food) => { setSelectedFood(food); setFoodInput(food); setSuggestions([]); };
+
+      const addFood = () => {
+        if (!selectedFood || !activeMeal) return;
+        const f = FOOD_DB[selectedFood];
+        const m = parseFloat(qty) || 1;
+        const entry = {
+          id: Date.now(), meal: activeMeal, food: selectedFood, qty: m, unit: f.unit,
+          protein: +(f.protein * m).toFixed(1), carbs: +(f.carbs * m).toFixed(1),
+          fat: +(f.fat * m).toFixed(1), cal: +(f.cal * m).toFixed(0),
+        };
+        setDayLog(prev => [...prev, entry]);
+        setMeals(prev => ({ ...prev, [activeMeal]: [...(prev[activeMeal] || []), entry] }));
+        setFoodInput(""); setSelectedFood(null); setQty(1);
+      };
+
+      const removeFood = (id) => {
+        setDayLog(prev => prev.filter(i => i.id !== id));
+        setMeals(prev => { const n = {}; for (const m in prev) n[m] = prev[m].filter(i => i.id !== id); return n; });
+      };
+
+      const getAIAdvice = async () => {
+        setAiLoading(true); setAiResponse("");
+        const prompt = `I am a gym-goer. My weight: ${weight}kg. Goal: ${goal}.
+My Day 1 meals so far:
+${dayLog.map(i => `- ${i.meal}: ${i.qty}x ${i.food} (${i.cal} cal, ${i.protein}g protein)`).join("\n") || "Nothing logged yet."}
+
+Total: ${Math.round(totals.cal)} cal | ${Math.round(totals.protein)}g protein | ${Math.round(totals.carbs)}g carbs | ${Math.round(totals.fat)}g fat
+Targets: ${targets?.cal} cal | ${targets?.protein}g protein | ${targets?.carbs}g carbs | ${targets?.fat}g fat
+
+Give short, practical advice in Hinglish (Hindi+English) about:
+1. Am I hitting my macros?
+2. What should I eat for remaining meals today?
+3. One tip for better results.
+Be friendly like a gym buddy!`;
+        try {
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }),
+          });
+          const data = await res.json();
+          setAiResponse(data.content?.[0]?.text || "Kuch error aa gaya yaar!");
+        } catch { setAiResponse("Network error yaar! Try karo dobara."); }
+        setAiLoading(false);
+      };
+
+      if (!setup) return (
+        <div style={{ minHeight: "100vh", background: bg, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+          <div style={{ background: card, borderRadius: 20, padding: 32, maxWidth: 400, width: "100%", border: `1px solid ${border}` }}>
+            <div style={{ textAlign: "center", marginBottom: 28 }}>
+              <div style={{ fontSize: 52, marginBottom: 8 }}>⚖️</div>
+              <h1 style={{ color: "#f8fafc", fontSize: 26, fontWeight: 800 }}>Diet Balance</h1>
+              <p style={{ color: "#64748b", marginTop: 6, fontSize: 14 }}>Gym bhai ka nutrition tracker 💪</p>
+            </div>
+            <div style={{ marginBottom: 18 }}>
+              <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 1 }}>TERA WEIGHT (kg)</label>
+              <input value={weight} onChange={e => setWeight(e.target.value)} placeholder="e.g. 70" type="number"
+                style={{ width: "100%", padding: "13px 14px", borderRadius: 10, background: bg, border: `1px solid ${border}`, color: "#f8fafc", fontSize: 16, outline: "none" }} />
+            </div>
+            <div style={{ marginBottom: 24 }}>
+              <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 8, letterSpacing: 1 }}>TERA GOAL</label>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {Object.keys(GOALS).map(g => (
+                  <button key={g} onClick={() => setGoal(g)} style={{
+                    padding: "12px 16px", borderRadius: 10, border: `2px solid ${goal === g ? accent : border}`,
+                    background: goal === g ? `${accent}18` : "transparent", color: goal === g ? accent : "#94a3b8",
+                    fontSize: 14, fontWeight: 600, cursor: "pointer", textAlign: "left"
+                  }}>
+                    {g === "Muscle Gain" ? "🏋️ Muscle Gain" : g === "Fat Loss" ? "🔥 Fat Loss" : "⚖️ Maintenance"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button onClick={() => weight && setSetup(true)} disabled={!weight} style={{
+              width: "100%", padding: "14px", borderRadius: 12, border: "none",
+              background: weight ? `linear-gradient(135deg, ${accent}, #0ea5e9)` : border,
+              color: weight ? "#0f172a" : "#475569", fontSize: 16, fontWeight: 800, cursor: weight ? "pointer" : "not-allowed"
+            }}>Shuru Karo 🚀</button>
+          </div>
+        </div>
+      );
+
+      return (
+        <div style={{ minHeight: "100vh", background: bg, padding: "16px", maxWidth: 480, margin: "0 auto" }}>
+          {/* Header */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, paddingTop: 8 }}>
+            <div>
+              <h1 style={{ color: "#f8fafc", fontSize: 22, fontWeight: 800 }}>⚖️ Diet Balance</h1>
+              <p style={{ color: "#475569", fontSize: 12, marginTop: 2 }}>Day 1 • {goal} • {weight}kg</p>
+            </div>
+            <button onClick={() => setSetup(false)} style={{ background: "transparent", border: `1px solid ${border}`, borderRadius: 8, color: "#94a3b8", padding: "6px 12px", fontSize: 12, cursor: "pointer" }}>Edit</button>
+          </div>
+
+          {/* Macro Summary */}
+          <div style={{ background: card, borderRadius: 16, padding: 20, marginBottom: 16, border: `1px solid ${border}` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div>
+                <div style={{ fontSize: 38, fontWeight: 900, color: accent, lineHeight: 1 }}>{Math.round(totals.cal)}</div>
+                <div style={{ color: "#64748b", fontSize: 12, marginTop: 2 }}>of {targets?.cal} kcal</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 13, color: totals.cal > (targets?.cal || 0) ? red : green, fontWeight: 700 }}>
+                  {totals.cal > (targets?.cal || 0) ? `⚠️ ${Math.round(totals.cal - targets.cal)} over` : `✅ ${Math.round((targets?.cal || 0) - totals.cal)} remaining`}
+                </div>
+                <div style={{ color: "#475569", fontSize: 11 }}>calories</div>
+              </div>
+            </div>
+            <MacroBar label="🥩 Protein" current={totals.protein} target={targets?.protein} color={green} />
+            <MacroBar label="🍚 Carbs" current={totals.carbs} target={targets?.carbs} color={orange} />
+            <MacroBar label="🥑 Fats" current={totals.fat} target={targets?.fat} color={purple} />
+          </div>
+
+          {/* Meal Buttons */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 700, marginBottom: 8, letterSpacing: 1 }}>MEAL CHOOSE KARO</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {MEALS.map(m => (
+                <button key={m} onClick={() => setActiveMeal(activeMeal === m ? null : m)} style={{
+                  padding: "8px 12px", borderRadius: 20, border: `1px solid ${activeMeal === m ? accent : border}`,
+                  background: activeMeal === m ? `${accent}22` : "transparent", color: activeMeal === m ? accent : "#64748b",
+                  fontSize: 12, fontWeight: 600, cursor: "pointer"
+                }}>{m}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Food Add */}
+          {activeMeal && (
+            <div style={{ background: card, borderRadius: 16, padding: 18, marginBottom: 16, border: `1px solid ${accent}44` }}>
+              <div style={{ color: accent, fontSize: 13, fontWeight: 700, marginBottom: 12 }}>{activeMeal} — Khaana Add Karo</div>
+              <div style={{ position: "relative", marginBottom: 10 }}>
+                <input value={foodInput} onChange={e => handleFoodSearch(e.target.value)}
+                  placeholder="Search food... (rice, eggs, paneer...)"
+                  style={{ width: "100%", padding: "10px 14px", borderRadius: 10, background: bg, border: `1px solid ${border}`, color: "#f8fafc", fontSize: 14, outline: "none" }} />
+                {suggestions.length > 0 && (
+                  <div style={{ position: "absolute", top: "100%", left: 0, right: 0, background: card, border: `1px solid ${border}`, borderRadius: 10, zIndex: 100, overflow: "hidden", maxHeight: 200, overflowY: "auto" }}>
+                    {suggestions.map(s => (
+                      <div key={s} onClick={() => selectFood(s)} style={{ padding: "10px 14px", cursor: "pointer", color: "#e2e8f0", fontSize: 13, borderBottom: `1px solid ${border}` }}>
+                        {s} <span style={{ color: "#475569", fontSize: 11 }}>({FOOD_DB[s].unit})</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {selectedFood && (
+                <div style={{ background: bg, borderRadius: 10, padding: 10, marginBottom: 10, display: "flex", gap: 10 }}>
+                  {[["P", FOOD_DB[selectedFood].protein, green], ["C", FOOD_DB[selectedFood].carbs, orange], ["F", FOOD_DB[selectedFood].fat, purple], ["kcal", FOOD_DB[selectedFood].cal, accent]].map(([l, v, c]) => (
+                    <div key={l} style={{ textAlign: "center", flex: 1 }}>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: c }}>{v}</div>
+                      <div style={{ fontSize: 10, color: "#475569" }}>{l}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8 }}>
+                <input value={qty} onChange={e => setQty(e.target.value)} type="number" min="0.5" step="0.5" placeholder="Qty"
+                  style={{ width: 72, padding: "10px", borderRadius: 10, background: bg, border: `1px solid ${border}`, color: "#f8fafc", fontSize: 14, outline: "none", textAlign: "center" }} />
+                <button onClick={addFood} disabled={!selectedFood} style={{
+                  flex: 1, padding: "10px", borderRadius: 10, border: "none",
+                  background: selectedFood ? accent : border, color: selectedFood ? "#0f172a" : "#475569",
+                  fontSize: 14, fontWeight: 700, cursor: selectedFood ? "pointer" : "not-allowed"
+                }}>+ Add</button>
+              </div>
+            </div>
+          )}
+
+          {/* Food Log */}
+          {dayLog.length > 0 && (
+            <div style={{ background: card, borderRadius: 16, padding: 18, marginBottom: 16, border: `1px solid ${border}` }}>
+              <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 700, marginBottom: 12, letterSpacing: 1 }}>📋 AAJI KA KHANA LOG</div>
+              {MEALS.filter(m => meals[m]?.length > 0).map(m => (
+                <div key={m} style={{ marginBottom: 14 }}>
+                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, marginBottom: 6 }}>{m}</div>
+                  {(meals[m] || []).map(item => (
+                    <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${border}33` }}>
+                      <div>
+                        <div style={{ color: "#e2e8f0", fontSize: 13, fontWeight: 600, textTransform: "capitalize" }}>{item.qty}x {item.food}</div>
+                        <div style={{ color: "#475569", fontSize: 11 }}>P:{item.protein}g · C:{item.carbs}g · F:{item.fat}g</div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ color: accent, fontSize: 13, fontWeight: 700 }}>{item.cal} kcal</span>
+                        <button onClick={() => removeFood(item.id)} style={{ background: "transparent", border: "none", color: red, fontSize: 16, cursor: "pointer", padding: "0 4px" }}>✕</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* AI Coach */}
+          <div style={{ background: card, borderRadius: 16, padding: 18, border: `1px solid ${border}`, marginBottom: 30 }}>
+            <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 700, marginBottom: 10, letterSpacing: 1 }}>🤖 AI GYM COACH</div>
+            <button onClick={getAIAdvice} disabled={aiLoading} style={{
+              width: "100%", padding: "13px", borderRadius: 12, border: "none",
+              background: aiLoading ? border : "linear-gradient(135deg, #7c3aed, #4f46e5)",
+              color: "#f8fafc", fontSize: 14, fontWeight: 700, cursor: aiLoading ? "not-allowed" : "pointer",
+              marginBottom: aiResponse ? 12 : 0
+            }}>{aiLoading ? "Soch raha hoon... 🧠" : "Aaj ka advice lo 💬"}</button>
+            {aiResponse && (
+              <div style={{ background: bg, borderRadius: 12, padding: 14, color: "#cbd5e1", fontSize: 13, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{aiResponse}</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+  </html> 
